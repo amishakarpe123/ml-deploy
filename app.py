@@ -82,22 +82,24 @@ with st.container():
         duration = st.number_input("Trip Duration (Mins)", min_value=1, value=15)
 
 if st.button("Calculate Ride Total"):
-    # Create the input array using the features identified in your model[cite: 1]
     input_data = np.array([[
         dist, time_day, day_week, passengers, traffic, 
         weather, base_fare, per_km, per_min, duration
     ]])
     
-    # 1. Get the prediction
-    result = model.predict(input_data)
+    # 1. Get the prediction array
+    prediction_result = model.predict(input_data)
     
-    # 2. Extract the float value from the numpy array[cite: 1]
-    fare_value = float(result[0])
+    # 2. Convert the 1-D array to a scalar 
+    fare = prediction_result.item()
     
-    # 3. Now you can safely use formatting
+    # 3. Format with f-strings safely
     st.markdown(f"""
         <div class="prediction-card">
-            <h1 style="color: #FF4B4B;">${fare_value:,.2f}</h1>
+            <p style="color: #666; font-size: 1.2em;">Estimated Total Fare</p>
+            <h1 style="color: #FF4B4B; font-size: 3em; margin: 10px 0;">${max(0, fare):,.2f}</h1>
+            <p style="font-size: 0.9em; color: #999;">Final price may vary based on actual route.</p>
         </div>
     """, unsafe_allow_html=True)
+    st.balloons()
     st.balloons()
