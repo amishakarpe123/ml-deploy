@@ -2,100 +2,101 @@ import streamlit as st
 import pandas as pd
 import numpy as np
 import pickle
-from streamlit_lottie import st_lottie
 import requests
+from streamlit_lottie import st_lottie
 
 # --- PAGE CONFIG ---
 st.set_page_config(page_title="Taxi Fare Predictor", page_icon="🚕", layout="centered")
 
-# --- CUSTOM CSS FOR ATTRACTIVE UI ---
+# --- CUSTOM CSS FOR MODERN UI ---
 st.markdown("""
     <style>
-    .main {
-        background-color: #f0f2f6;
-    }
+    .main { background-color: #f8f9fa; }
     .stButton>button {
         width: 100%;
-        border-radius: 10px;
-        height: 3em;
-        background-color: #FF4B4B;
+        border-radius: 12px;
+        height: 3.5em;
+        background: linear-gradient(135deg, #FF4B4B 0%, #FF7676 100%);
         color: white;
         font-weight: bold;
         border: none;
-        transition: 0.3s;
+        box-shadow: 0 4px 15px rgba(255, 75, 75, 0.3);
     }
-    .stButton>button:hover {
-        background-color: #ff3333;
-        transform: scale(1.02);
-    }
-    .prediction-box {
-        padding: 20px;
+    .prediction-card {
+        padding: 30px;
         background-color: white;
-        border-radius: 15px;
-        box-shadow: 0px 4px 12px rgba(0,0,0,0.1);
+        border-radius: 20px;
+        box-shadow: 0 10px 25px rgba(0,0,0,0.05);
         text-align: center;
+        border: 1px solid #eee;
     }
     </style>
     """, unsafe_allow_html=True)
 
-# --- LOAD ASSETS ---
+# --- ANIMATION LOADER ---
 def load_lottieurl(url):
     r = requests.get(url)
-    if r.status_code != 200:
-        return None
-    return r.json()
+    return r.json() if r.status_code == 200 else None
 
 lottie_taxi = load_lottieurl("https://assets5.lottiefiles.com/packages/lf20_m6cu9jof.json")
 
-# --- LOAD MODEL ---
+# --- FIXED MODEL LOADER ---
 @st.cache_resource
 def load_model():
-    with open("model.pkl", "rb") as f:
+    # Updated to the verbatim filename from your source
+    with open("model (6).pkl", "rb") as f:
         model = pickle.load(f)
     return model
 
-model = load_model()
+try:
+    model = load_model()
+except FileNotFoundError:
+    st.error("Error: 'model (6).pkl' not found. Please ensure the file is uploaded to your repository.")
+    st.stop()
 
 # --- HEADER ---
-st_lottie(lottie_taxi, height=200, key="taxi_anim")
-st.title("🚕 Ride Fare Predictor")
-st.write("Enter the trip details below to estimate the total fare.")
+if lottie_taxi:
+    st_lottie(lottie_taxi, height=200)
+st.title("🚕 Smart Fare Estimator")
+st.markdown("Predict your ride cost using our **Linear Regression** model.")
 
 # --- INPUT SECTION ---
-st.subheader("Trip Details")
-col1, col2 = st.columns(2)
+st.subheader("Trip Parameters")
+with st.container():
+    col1, col2 = st.columns(2)
+    
+    with col1:
+        dist = st.number_input("Trip Distance (km)", min_value=0.1, value=5.0, help="Total distance of the journey")
+        time_day = st.slider("Hour of Day", 0, 23, 12)
+        day_week = st.selectbox("Day of Week", options=[0,1,2,3,4,5,6], 
+                                format_func=lambda x: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"][x])
+        passengers = st.number_input("Passengers", 1, 6, 1)
+        traffic = st.select_slider("Traffic Density", options=[0, 1, 2], value=1)
 
-with col1:
-    dist = st.number_input("Trip Distance (km)", min_value=0.1, value=5.0)
-    time_day = st.slider("Time of Day (Hour 0-23)", 0, 23, 12)
-    day_week = st.slider("Day of Week (0=Mon, 6=Sun)", 0, 6, 0)
-    passengers = st.number_input("Passenger Count", min_value=1, max_value=6, value=1)
-    traffic = st.selectbox("Traffic Conditions (0: Low, 1: Med, 2: High)", [0, 1, 2])
+    with col2:
+        weather = st.selectbox("Weather Condition", options=[0, 1, 2], 
+                               format_func=lambda x: ["Clear", "Rainy", "Snowy"][x])
+        base_fare = st.number_input("Base Fare ($)", value=2.50)
+        per_km = st.number_input("Rate per Km ($)", value=1.50)
+        per_min = st.number_input("Rate per Minute ($)", value=0.30)
+        duration = st.number_input("Trip Duration (Mins)", min_value=1, value=15)
 
-with col2:
-    weather = st.selectbox("Weather (0: Clear, 1: Rain, 2: Snow)", [0, 1, 2])
-    base_fare = st.number_input("Base Fare ($)", value=2.5)
-    per_km = st.number_input("Per Km Rate ($)", value=1.5)
-    per_min = st.number_input("Per Minute Rate ($)", value=0.3)
-    duration = st.number_input("Trip Duration (Minutes)", min_value=1, value=15)
-
-# --- PREDICTION LOGIC ---
-if st.button("Calculate Estimated Fare"):
-    # Create feature array based on your model's feature_names_in_
-    features = np.array([[
+# --- PREDICTION ---
+if st.button("Calculate Ride Total"):
+    # Features aligned with the model's feature_names_in_
+    input_data = np.array([[
         dist, time_day, day_week, passengers, traffic, 
         weather, base_fare, per_km, per_min, duration
     ]])
     
-    prediction = model.predict(features)[0]
+    fare = model.predict(input_data)[0]
     
-    st.markdown("---")
+    st.markdown("<br>", unsafe_allow_html=True)
     st.markdown(f"""
-        <div class="prediction-box">
-            <h3>Estimated Fare</h3>
-            <h1 style="color: #FF4B4B;">${prediction:,.2f}</h1>
+        <div class="prediction-card">
+            <p style="color: #666; font-size: 1.2em;">Estimated Total Fare</p>
+            <h1 style="color: #FF4B4B; font-size: 3em; margin: 10px 0;">${max(0, fare):,.2f}</h1>
+            <p style="font-size: 0.9em; color: #999;">Final price may vary based on actual route.</p>
         </div>
     """, unsafe_allow_html=True)
     st.balloons()
-
-st.info("Note: This prediction is based on a Linear Regression model.")
